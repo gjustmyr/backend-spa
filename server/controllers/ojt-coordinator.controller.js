@@ -401,52 +401,103 @@ exports.addStudentsToSection = async (req, res) => {
 		}
 
 		const createdStudents = [];
+		const reusedStudents = [];
 		const errors = [];
 		const emailErrors = [];
 
 		// Process each student
 		for (const studentData of students) {
 			try {
-				const { first_name, last_name, middle_name, prefix_name, suffix_name, email, sex, civil_status } = studentData;
+				const { first_name, last_name, middle_name, prefix_name, suffix_name, sr_code, email, sex, civil_status } = studentData;
 
-				// Validate required fields (password no longer required from form)
+				// Validate required fields
 				if (!first_name || !last_name || !email || !sex || !civil_status) {
 					errors.push({ student: `${first_name || ""} ${last_name || ""}`, error: "Missing required fields" });
 					continue;
 				}
 
-				// Check if email already exists
+				let user = null;
+				let studentTrainee = null;
+				let isReused = false;
+				let plainPassword = null;
+
+				// Check if student already exists by email or SR code
 				const existingUser = await User.findOne({ where: { email } });
+				
 				if (existingUser) {
-					errors.push({ student: `${first_name} ${last_name}`, error: "Email already exists" });
-					continue;
+					// User exists, check if they're a student trainee
+					if (existingUser.role !== "student-trainee") {
+						errors.push({ student: `${first_name} ${last_name}`, error: "Email belongs to a non-student account" });
+						continue;
+					}
+					
+					user = existingUser;
+					studentTrainee = await StudentTrainee.findOne({ where: { user_id: user.user_id } });
+					
+					if (!studentTrainee) {
+						errors.push({ student: `${first_name} ${last_name}`, error: "Student trainee record not found" });
+						continue;
+					}
+					
+					isReused = true;
+				} else if (sr_code) {
+					// Check by SR code if email doesn't exist
+					studentTrainee = await StudentTrainee.findOne({ where: { sr_code } });
+					
+					if (studentTrainee) {
+						user = await User.findByPk(studentTrainee.user_id);
+						
+						if (!user) {
+							errors.push({ student: `${first_name} ${last_name}`, error: "User account not found for existing student" });
+							continue;
+						}
+						
+						isReused = true;
+					}
 				}
 
-				// Generate password
-				const plainPassword = generatePassword();
-				const hashedPassword = await bcrypt.hash(plainPassword, 10);
+				// If student doesn't exist, create new account
+				if (!user) {
+					// Generate password
+					plainPassword = generatePassword();
+					const hashedPassword = await bcrypt.hash(plainPassword, 10);
 
-				// Create User account
-				const user = await User.create({
-					email,
-					password: hashedPassword,
-					role: "student-trainee",
-					status: "enabled",
-					is_password_reset: false,
+					// Create User account
+					user = await User.create({
+						email,
+						password: hashedPassword,
+						role: "student-trainee",
+						status: "enabled",
+						is_password_reset: false,
+					});
+
+					// Create StudentTrainee
+					studentTrainee = await StudentTrainee.create({
+						first_name,
+						middle_name: middle_name || null,
+						last_name,
+						sr_code: sr_code || null,
+						prefix_name: prefix_name || null,
+						suffix_name: suffix_name || null,
+						sex,
+						civil_status,
+						user_id: user.user_id,
+						status: "enabled",
+					});
+				}
+
+				// Check if student is already enrolled in this section
+				const existingEnrollment = await StudentInternship.findOne({
+					where: {
+						student_trainee_id: studentTrainee.student_trainee_id,
+						semestral_internship_listing_id: listing.semestral_internship_listing_id,
+					},
 				});
 
-				// Create StudentTrainee
-				const studentTrainee = await StudentTrainee.create({
-					first_name,
-					middle_name: middle_name || null,
-					last_name,
-					prefix_name: prefix_name || null,
-					suffix_name: suffix_name || null,
-					sex,
-					civil_status,
-					user_id: user.user_id,
-					status: "enabled",
-				});
+				if (existingEnrollment) {
+					errors.push({ student: `${first_name} ${last_name}`, error: "Student already enrolled in this section" });
+					continue;
+				}
 
 				// Create StudentInternship (assign to section)
 				await StudentInternship.create({
@@ -455,49 +506,63 @@ exports.addStudentsToSection = async (req, res) => {
 					status: "pre-ojt",
 				});
 
-				// Send email with credentials
+				// Send email with credentials (only for new accounts)
 				let emailSent = false;
-				try {
-					const fullName = `${first_name}${middle_name ? ` ${middle_name}` : ""} ${last_name}`.trim();
-					await sendAccountCredentials({
-						recipient: email,
-						name: fullName,
-						role: "Student Trainee",
-						email: email,
-						password: plainPassword,
-						senderName: "SPARTRACK Admin",
-					});
-					emailSent = true;
-					console.log(`Email sent successfully to ${email} for student ${fullName}`);
-				} catch (emailError) {
-					console.error(`Failed to send email to ${email}:`, emailError);
-					emailErrors.push({
-						student: `${first_name} ${last_name}`,
-						email: email,
-						error: emailError.message || "Failed to send email",
-					});
+				if (plainPassword) {
+					try {
+						const fullName = `${first_name}${middle_name ? ` ${middle_name}` : ""} ${last_name}`.trim();
+						await sendAccountCredentials({
+							recipient: email,
+							name: fullName,
+							role: "Student Trainee",
+							email: email,
+							password: plainPassword,
+							senderName: "SPARTRACK Admin",
+						});
+						emailSent = true;
+						console.log(`Email sent successfully to ${email} for student ${fullName}`);
+					} catch (emailError) {
+						console.error(`Failed to send email to ${email}:`, emailError);
+						emailErrors.push({
+							student: `${first_name} ${last_name}`,
+							email: email,
+							error: emailError.message || "Failed to send email",
+						});
+					}
 				}
 
-				createdStudents.push({
-					student_trainee_id: studentTrainee.student_trainee_id,
-					first_name,
-					last_name,
-					email,
-					email_sent: emailSent,
-				});
+				if (isReused) {
+					reusedStudents.push({
+						student_trainee_id: studentTrainee.student_trainee_id,
+						first_name,
+						last_name,
+						email: user.email,
+						sr_code: studentTrainee.sr_code,
+					});
+				} else {
+					createdStudents.push({
+						student_trainee_id: studentTrainee.student_trainee_id,
+						first_name,
+						last_name,
+						email,
+						sr_code: studentTrainee.sr_code,
+						email_sent: emailSent,
+					});
+				}
 			} catch (error) {
 				console.error(`Error creating student ${studentData.first_name} ${studentData.last_name}:`, error);
 				errors.push({ student: `${studentData.first_name || ""} ${studentData.last_name || ""}`, error: error.message });
 			}
 		}
 
-		const successMessage = `Successfully created ${createdStudents.length} student(s)`;
+		const successMessage = `Successfully created ${createdStudents.length} new student(s) and reused ${reusedStudents.length} existing account(s)`;
 		const emailWarning = emailErrors.length > 0 ? `. ${emailErrors.length} email(s) failed to send.` : "";
 		
 		return res.status(201).json({
 			message: successMessage + emailWarning,
 			data: {
 				created: createdStudents,
+				reused: reusedStudents,
 				errors: errors.length > 0 ? errors : undefined,
 				email_errors: emailErrors.length > 0 ? emailErrors : undefined,
 			},
@@ -573,6 +638,7 @@ exports.addStudentsFromExcel = async (req, res) => {
 
 		// Map Excel columns to student data
 		const createdStudents = [];
+		const reusedStudents = [];
 		const errors = [];
 		const emailErrors = [];
 
@@ -595,6 +661,7 @@ exports.addStudentsFromExcel = async (req, res) => {
 				const first_name = getValue(row, ["FirstName", "First Name", "first_name", "firstname"]);
 				const last_name = getValue(row, ["LastName", "Last Name", "last_name", "lastname"]);
 				const middle_name = getValue(row, ["MiddleName", "Middle Name", "middle_name", "middlename"]) || "";
+				const sr_code = getValue(row, ["SRCode", "SR Code", "sr_code", "srcode", "SR-Code"]) || "";
 				const prefix_name = getValue(row, ["PrefixName", "Prefix Name", "Prefix", "prefix_name", "prefix"]) || "";
 				const suffix_name = getValue(row, ["SuffixName", "Suffix Name", "Suffix", "suffix_name", "suffix"]) || "";
 				const email = getValue(row, ["Email", "email", "Email Address", "email_address"]);
@@ -641,42 +708,104 @@ exports.addStudentsFromExcel = async (req, res) => {
 					normalizedCivilStatus = statusMap[normalizedCivilStatus] || "single";
 				}
 
-				// Check if email already exists
+				let user = null;
+				let studentTrainee = null;
+				let isReused = false;
+				let plainPassword = null;
+
+				// Check if student already exists by email or SR code
 				const existingUser = await User.findOne({ where: { email } });
+				
 				if (existingUser) {
+					// User exists, check if they're a student trainee
+					if (existingUser.role !== "student-trainee") {
+						errors.push({ 
+							row: i + 2, 
+							student: `${first_name} ${last_name}`, 
+							error: "Email belongs to a non-student account" 
+						});
+						continue;
+					}
+					
+					user = existingUser;
+					studentTrainee = await StudentTrainee.findOne({ where: { user_id: user.user_id } });
+					
+					if (!studentTrainee) {
+						errors.push({ 
+							row: i + 2, 
+							student: `${first_name} ${last_name}`, 
+							error: "Student trainee record not found" 
+						});
+						continue;
+					}
+					
+					isReused = true;
+				} else if (sr_code) {
+					// Check by SR code if email doesn't exist
+					studentTrainee = await StudentTrainee.findOne({ where: { sr_code } });
+					
+					if (studentTrainee) {
+						user = await User.findByPk(studentTrainee.user_id);
+						
+						if (!user) {
+							errors.push({ 
+								row: i + 2, 
+								student: `${first_name} ${last_name}`, 
+								error: "User account not found for existing student" 
+							});
+							continue;
+						}
+						
+						isReused = true;
+					}
+				}
+
+				// If student doesn't exist, create new account
+				if (!user) {
+					// Generate password
+					plainPassword = generatePassword();
+					const hashedPassword = await bcrypt.hash(plainPassword, 10);
+
+					// Create User account
+					user = await User.create({
+						email,
+						password: hashedPassword,
+						role: "student-trainee",
+						status: "enabled",
+						is_password_reset: false,
+					});
+
+					// Create StudentTrainee
+					studentTrainee = await StudentTrainee.create({
+						first_name,
+						middle_name: middle_name || null,
+						last_name,
+						sr_code: sr_code || null,
+						prefix_name: prefix_name || null,
+						suffix_name: suffix_name || null,
+						sex: normalizedSex,
+						civil_status: normalizedCivilStatus,
+						user_id: user.user_id,
+						status: "enabled",
+					});
+				}
+
+				// Check if student is already enrolled in this section
+				const existingEnrollment = await StudentInternship.findOne({
+					where: {
+						student_trainee_id: studentTrainee.student_trainee_id,
+						semestral_internship_listing_id: listing.semestral_internship_listing_id,
+					},
+				});
+
+				if (existingEnrollment) {
 					errors.push({ 
 						row: i + 2, 
 						student: `${first_name} ${last_name}`, 
-						error: "Email already exists" 
+						error: "Student already enrolled in this section" 
 					});
 					continue;
 				}
-
-				// Generate password
-				const plainPassword = generatePassword();
-				const hashedPassword = await bcrypt.hash(plainPassword, 10);
-
-				// Create User account
-				const user = await User.create({
-					email,
-					password: hashedPassword,
-					role: "student-trainee",
-					status: "enabled",
-					is_password_reset: false,
-				});
-
-				// Create StudentTrainee
-				const studentTrainee = await StudentTrainee.create({
-					first_name,
-					middle_name: middle_name || null,
-					last_name,
-					prefix_name: prefix_name || null,
-					suffix_name: suffix_name || null,
-					sex: normalizedSex,
-					civil_status: normalizedCivilStatus,
-					user_id: user.user_id,
-					status: "enabled",
-				});
 
 				// Create StudentInternship (assign to section)
 				await StudentInternship.create({
@@ -685,37 +814,52 @@ exports.addStudentsFromExcel = async (req, res) => {
 					status: "pre-ojt",
 				});
 
-				// Send email with credentials
+				// Send email with credentials (only for new accounts)
 				let emailSent = false;
-				try {
-					const fullName = `${first_name}${middle_name ? ` ${middle_name}` : ""} ${last_name}`.trim();
-					await sendAccountCredentials({
-						recipient: email,
-						name: fullName,
-						role: "Student Trainee",
-						email: email,
-						password: plainPassword,
-						senderName: "SPARTRACK Admin",
-					});
-					emailSent = true;
-					console.log(`Email sent successfully to ${email} for student ${fullName} (row ${i + 2})`);
-				} catch (emailError) {
-					console.error(`Failed to send email to ${email} (row ${i + 2}):`, emailError);
-					emailErrors.push({
-						row: i + 2,
-						student: `${first_name} ${last_name}`,
-						email: email,
-						error: emailError.message || "Failed to send email",
-					});
+				if (plainPassword) {
+					try {
+						const fullName = `${first_name}${middle_name ? ` ${middle_name}` : ""} ${last_name}`.trim();
+						await sendAccountCredentials({
+							recipient: email,
+							name: fullName,
+							role: "Student Trainee",
+							email: email,
+							password: plainPassword,
+							senderName: "SPARTRACK Admin",
+						});
+						emailSent = true;
+						console.log(`Email sent successfully to ${email} for student ${fullName} (row ${i + 2})`);
+					} catch (emailError) {
+						console.error(`Failed to send email to ${email} (row ${i + 2}):`, emailError);
+						emailErrors.push({
+							row: i + 2,
+							student: `${first_name} ${last_name}`,
+							email: email,
+							error: emailError.message || "Failed to send email",
+						});
+					}
 				}
 
-				createdStudents.push({
-					student_trainee_id: studentTrainee.student_trainee_id,
-					first_name,
-					last_name,
-					email,
-					email_sent: emailSent,
-				});
+				if (isReused) {
+					reusedStudents.push({
+						row: i + 2,
+						student_trainee_id: studentTrainee.student_trainee_id,
+						first_name,
+						last_name,
+						email: user.email,
+						sr_code: studentTrainee.sr_code,
+					});
+				} else {
+					createdStudents.push({
+						row: i + 2,
+						student_trainee_id: studentTrainee.student_trainee_id,
+						first_name,
+						last_name,
+						email,
+						sr_code: studentTrainee.sr_code,
+						email_sent: emailSent,
+					});
+				}
 			} catch (error) {
 				console.error(`Error creating student from row ${i + 2}:`, error);
 				const rowFirst = row.FirstName || row["First Name"] || "";
@@ -728,13 +872,14 @@ exports.addStudentsFromExcel = async (req, res) => {
 			}
 		}
 
-		const successMessage = `Successfully created ${createdStudents.length} student(s) from Excel`;
+		const successMessage = `Successfully created ${createdStudents.length} new student(s) and reused ${reusedStudents.length} existing account(s) from Excel`;
 		const emailWarning = emailErrors.length > 0 ? `. ${emailErrors.length} email(s) failed to send.` : "";
 		
 		return res.status(201).json({
 			message: successMessage + emailWarning,
 			data: {
 				created: createdStudents,
+				reused: reusedStudents,
 				errors: errors.length > 0 ? errors : undefined,
 				email_errors: emailErrors.length > 0 ? emailErrors : undefined,
 				total_rows: data.length,

@@ -8,17 +8,7 @@ exports.create = async (req, res) => {
 	try {
 		const {
 			company_name,
-			company_overview,
-			contact_person,
 			contact_email,
-			contact_phone,
-			street_address,
-			city_address,
-			province_address,
-			postal_code,
-			website_url,
-			working_hours_start,
-			working_hours_end,
 			industry_id,
 			signed_date,
 			expiration_date,
@@ -27,13 +17,17 @@ exports.create = async (req, res) => {
 		if (
 			!company_name ||
 			!contact_email ||
+			!industry_id ||
 			!req.file?.path ||
 			!signed_date ||
 			!expiration_date
 		) {
 			return res
 				.status(400)
-				.json({ message: "All required fields must be provided" });
+				.json({
+					message:
+						"Company name, contact email, industry, MOA file, and MOA dates are required",
+				});
 		}
 
 		// Get creator role (OJT Head or Job Placement Head)
@@ -62,11 +56,17 @@ exports.create = async (req, res) => {
 			// Employer exists - update eligibility logic
 			const currentEligibility = existingEmployer.eligibility;
 
-			if (currentEligibility === "INTERNSHIP" && creatorRole === "job-placement-head") {
+			if (
+				currentEligibility === "INTERNSHIP" &&
+				creatorRole === "job-placement-head"
+			) {
 				// Update to BOTH if job-placement-head is adding to existing INTERNSHIP employer
 				await existingEmployer.update({ eligibility: "BOTH" });
 				employer = existingEmployer;
-			} else if (currentEligibility === "JOB-PLACEMENT" && creatorRole === "ojt-head") {
+			} else if (
+				currentEligibility === "JOB-PLACEMENT" &&
+				creatorRole === "ojt-head"
+			) {
 				// Update to BOTH if ojt-head is adding to existing JOB-PLACEMENT employer
 				await existingEmployer.update({ eligibility: "BOTH" });
 				employer = existingEmployer;
@@ -102,20 +102,10 @@ exports.create = async (req, res) => {
 				status: "enabled",
 			});
 
-			// Create Employer with determined eligibility
+			// Create Employer with only essential fields (profile to be completed by company)
 			employer = await Employer.create({
 				company_name,
-				company_overview,
-				contact_person,
 				contact_email,
-				contact_phone,
-				street_address,
-				city_address,
-				province_address,
-				postal_code,
-				website_url,
-				working_hours_start,
-				working_hours_end,
 				industry_id,
 				eligibility: newEligibility,
 				user_id: user.user_id,
@@ -158,7 +148,7 @@ exports.create = async (req, res) => {
 		});
 
 		return res.status(201).json({
-			message: isExistingEmployer 
+			message: isExistingEmployer
 				? "Employer eligibility updated and MOA added successfully"
 				: "Employer and MOA created successfully",
 			data: { employer: updatedEmployer, moa },
@@ -272,7 +262,10 @@ exports.getCurrentProfile = async (req, res) => {
 		const employer = await Employer.findOne({
 			where: { user_id: req.user.user_id },
 			include: [
-				{ model: User, attributes: ["user_id", "email", "role", "profile_picture"] },
+				{
+					model: User,
+					attributes: ["user_id", "email", "role", "profile_picture"],
+				},
 				{ model: MOA },
 				{ model: Industry, attributes: ["industry_id", "industry_name"] },
 			],
@@ -296,7 +289,9 @@ exports.updateCurrentProfile = async (req, res) => {
 	try {
 		// Check if user is authenticated
 		if (!req.user || !req.user.user_id) {
-			return res.status(401).json({ message: "Unauthorized: User not authenticated" });
+			return res
+				.status(401)
+				.json({ message: "Unauthorized: User not authenticated" });
 		}
 
 		const employer = await Employer.findOne({
@@ -310,19 +305,58 @@ exports.updateCurrentProfile = async (req, res) => {
 
 		// Update employer fields (Multer parses multipart/form-data into req.body)
 		const updateData = {
-			company_name: req.body.company_name !== undefined ? req.body.company_name : employer.company_name,
-			company_overview: req.body.company_overview !== undefined ? req.body.company_overview : employer.company_overview,
-			contact_person: req.body.contact_person !== undefined ? req.body.contact_person : employer.contact_person,
-			contact_email: req.body.contact_email !== undefined ? req.body.contact_email : employer.contact_email,
-			contact_phone: req.body.contact_phone !== undefined ? req.body.contact_phone : employer.contact_phone,
-			street_address: req.body.street_address !== undefined ? req.body.street_address : employer.street_address,
-			city_address: req.body.city_address !== undefined ? req.body.city_address : employer.city_address,
-			province_address: req.body.province_address !== undefined ? req.body.province_address : employer.province_address,
-			postal_code: req.body.postal_code !== undefined ? req.body.postal_code : employer.postal_code,
-			website_url: req.body.website_url !== undefined ? req.body.website_url : employer.website_url,
-			working_hours_start: req.body.working_hours_start !== undefined ? req.body.working_hours_start : employer.working_hours_start,
-			working_hours_end: req.body.working_hours_end !== undefined ? req.body.working_hours_end : employer.working_hours_end,
-			industry_id: req.body.industry_id !== undefined ? req.body.industry_id : employer.industry_id,
+			company_name:
+				req.body.company_name !== undefined
+					? req.body.company_name
+					: employer.company_name,
+			company_overview:
+				req.body.company_overview !== undefined
+					? req.body.company_overview
+					: employer.company_overview,
+			contact_person:
+				req.body.contact_person !== undefined
+					? req.body.contact_person
+					: employer.contact_person,
+			contact_email:
+				req.body.contact_email !== undefined
+					? req.body.contact_email
+					: employer.contact_email,
+			contact_phone:
+				req.body.contact_phone !== undefined
+					? req.body.contact_phone
+					: employer.contact_phone,
+			street_address:
+				req.body.street_address !== undefined
+					? req.body.street_address
+					: employer.street_address,
+			city_address:
+				req.body.city_address !== undefined
+					? req.body.city_address
+					: employer.city_address,
+			province_address:
+				req.body.province_address !== undefined
+					? req.body.province_address
+					: employer.province_address,
+			postal_code:
+				req.body.postal_code !== undefined
+					? req.body.postal_code
+					: employer.postal_code,
+			website_url:
+				req.body.website_url !== undefined
+					? req.body.website_url
+					: employer.website_url,
+			working_hours_start:
+				req.body.working_hours_start !== undefined
+					? req.body.working_hours_start
+					: employer.working_hours_start,
+			working_hours_end:
+				req.body.working_hours_end !== undefined
+					? req.body.working_hours_end
+					: employer.working_hours_end,
+			industry_id:
+				req.body.industry_id !== undefined
+					? req.body.industry_id
+					: employer.industry_id,
 		};
 
 		await employer.update(updateData);
@@ -338,7 +372,10 @@ exports.updateCurrentProfile = async (req, res) => {
 		// Fetch updated employer with all relationships
 		const updatedEmployer = await Employer.findByPk(employer.employer_id, {
 			include: [
-				{ model: User, attributes: ["user_id", "email", "role", "profile_picture"] },
+				{
+					model: User,
+					attributes: ["user_id", "email", "role", "profile_picture"],
+				},
 				{ model: MOA },
 				{ model: Industry, attributes: ["industry_id", "industry_name"] },
 			],

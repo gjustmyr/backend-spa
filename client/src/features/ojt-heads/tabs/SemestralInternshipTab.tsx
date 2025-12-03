@@ -1,6 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
 import Swal from "sweetalert2";
-import Modal from "../modal/Modal";
 import { getOJTCoordinators } from "../../../services/ojt-coordinator.service";
 import {
 	createSemestralInternship,
@@ -9,7 +8,17 @@ import {
 	getSemestralInternships,
 } from "../../../services/semestral-internship.service";
 import { getSectionsByCoordinator } from "../../../services/section.service";
-import { FaChevronLeft, FaChevronRight, FaSearch } from "react-icons/fa";
+import {
+	FaChevronLeft,
+	FaChevronRight,
+	FaSearch,
+	FaPlus,
+	FaEdit,
+	FaCheckCircle,
+	FaBan,
+	FaTrash,
+	FaSync,
+} from "react-icons/fa";
 
 interface Listing {
 	ojt_coordinator_id: string;
@@ -227,13 +236,28 @@ const SemestralInternshipTab = () => {
 
 	return (
 		<div className="space-y-6">
-			<div className="flex justify-between items-center">
-				<h2 className="text-2xl poppins-semibold text-gray-800">Semestral Internships</h2>
-				<button
-					className="px-4 py-2 bg-green-500 text-white rounded-xs hover:bg-green-600 poppins-medium cursor-pointer"
-					onClick={() => setShowModal(true)}>
-					Add Internship
-				</button>
+			{/* Header with Actions */}
+			<div className="bg-white border border-gray-200 rounded-xs p-4 shadow-sm">
+				<div className="flex justify-between items-center">
+					<h2 className="text-2xl poppins-semibold text-gray-800">
+						Semestral Internships
+					</h2>
+					<div className="flex gap-2">
+						<button
+							onClick={fetchInternships}
+							disabled={loading}
+							className="px-4 py-2 bg-gray-500 text-white rounded-xs poppins-medium hover:bg-gray-600 cursor-pointer transition disabled:opacity-50 flex items-center gap-2">
+							<FaSync className={loading ? "animate-spin" : ""} />
+							Refresh
+						</button>
+						<button
+							className="px-4 py-2 bg-green-500 text-white rounded-xs hover:bg-green-600 poppins-medium cursor-pointer transition flex items-center gap-2"
+							onClick={() => setShowModal(true)}>
+							<FaPlus />
+							Add Internship
+						</button>
+					</div>
+				</div>
 			</div>
 
 			{/* Search */}
@@ -253,16 +277,26 @@ const SemestralInternshipTab = () => {
 			{/* Table */}
 			<div className="bg-white border border-gray-200 rounded-xs overflow-hidden shadow-sm">
 				<div className="bg-gray-50 px-4 py-3 border-b border-gray-200">
-					<h4 className="poppins-semibold text-gray-700">Semestral Internships</h4>
+					<h4 className="poppins-semibold text-gray-700">
+						Semestral Internships
+					</h4>
 				</div>
 				<div className="overflow-x-auto">
 					<table className="w-full">
 						<thead className="bg-gray-50">
 							<tr>
-								<th className="px-4 py-3 text-left text-xs poppins-semibold text-gray-600 uppercase tracking-wider">Academic Year</th>
-								<th className="px-4 py-3 text-left text-xs poppins-semibold text-gray-600 uppercase tracking-wider">Semestral</th>
-								<th className="px-4 py-3 text-left text-xs poppins-semibold text-gray-600 uppercase tracking-wider">Status</th>
-								<th className="px-4 py-3 text-center text-xs poppins-semibold text-gray-600 uppercase tracking-wider">Actions</th>
+								<th className="px-4 py-3 text-left text-xs poppins-semibold text-gray-600 uppercase tracking-wider">
+									Academic Year
+								</th>
+								<th className="px-4 py-3 text-left text-xs poppins-semibold text-gray-600 uppercase tracking-wider">
+									Semestral
+								</th>
+								<th className="px-4 py-3 text-left text-xs poppins-semibold text-gray-600 uppercase tracking-wider">
+									Status
+								</th>
+								<th className="px-4 py-3 text-center text-xs poppins-semibold text-gray-600 uppercase tracking-wider">
+									Actions
+								</th>
 							</tr>
 						</thead>
 						<tbody className="divide-y divide-gray-200">
@@ -274,13 +308,23 @@ const SemestralInternshipTab = () => {
 								</tr>
 							) : filteredInternships.length === 0 ? (
 								<tr>
-									<td colSpan={4} className="p-8 text-center text-gray-500 poppins-regular">No internships found</td>
+									<td
+										colSpan={4}
+										className="p-8 text-center text-gray-500 poppins-regular">
+										No internships found
+									</td>
 								</tr>
 							) : (
 								paginatedInternships.map((internship) => (
-									<tr key={internship.semestral_internship_id} className="hover:bg-gray-50">
-										<td className="px-4 py-3 poppins-regular text-gray-800">{internship.academic_year}</td>
-										<td className="px-4 py-3 poppins-regular text-gray-800">{internship.semestral}</td>
+									<tr
+										key={internship.semestral_internship_id}
+										className="hover:bg-gray-50">
+										<td className="px-4 py-3 poppins-regular text-gray-800">
+											{internship.academic_year}
+										</td>
+										<td className="px-4 py-3 poppins-regular text-gray-800">
+											{internship.semestral}
+										</td>
 										<td className="px-4 py-3">
 											<span
 												className={`px-3 py-1 rounded-xs text-xs poppins-medium ${
@@ -294,18 +338,26 @@ const SemestralInternshipTab = () => {
 										<td className="px-4 py-3 text-center">
 											<div className="flex items-center justify-center gap-2">
 												<button
-													className="px-3 py-1 bg-yellow-400 text-white text-sm rounded-xs hover:bg-yellow-500 poppins-medium cursor-pointer"
-													onClick={() => handleEdit(internship)}>
-													Edit
+													className="p-2 bg-yellow-400 text-white rounded-xs hover:bg-yellow-500 cursor-pointer transition"
+													onClick={() => handleEdit(internship)}
+													title="Edit">
+													<FaEdit size={16} />
 												</button>
 												<button
-													className={`px-3 py-1 text-sm rounded-xs text-white poppins-medium cursor-pointer ${
+													className={`p-2 text-white rounded-xs cursor-pointer transition ${
 														internship.status === "opened"
 															? "bg-red-500 hover:bg-red-600"
 															: "bg-green-500 hover:bg-green-600"
 													}`}
-													onClick={() => handleToggleStatus(internship)}>
-													{internship.status === "opened" ? "Close" : "Open"}
+													onClick={() => handleToggleStatus(internship)}
+													title={
+														internship.status === "opened" ? "Close" : "Open"
+													}>
+													{internship.status === "opened" ? (
+														<FaBan size={16} />
+													) : (
+														<FaCheckCircle size={16} />
+													)}
 												</button>
 											</div>
 										</td>
@@ -322,11 +374,14 @@ const SemestralInternshipTab = () => {
 				<div className="bg-gray-50 border border-gray-200 rounded-xs p-4 flex flex-wrap justify-between items-center gap-4">
 					<div className="flex items-center gap-4">
 						<span className="text-sm poppins-regular text-gray-600">
-							Showing {(currentPage - 1) * itemsPerPage + 1} to {Math.min(currentPage * itemsPerPage, filteredInternships.length)} of{" "}
-							{filteredInternships.length} entries
+							Showing {(currentPage - 1) * itemsPerPage + 1} to{" "}
+							{Math.min(currentPage * itemsPerPage, filteredInternships.length)}{" "}
+							of {filteredInternships.length} entries
 						</span>
 						<div className="flex items-center gap-2">
-							<span className="text-sm poppins-regular text-gray-600">Per page:</span>
+							<span className="text-sm poppins-regular text-gray-600">
+								Per page:
+							</span>
 							<select
 								value={itemsPerPage}
 								onChange={(e) => {
@@ -388,7 +443,9 @@ const SemestralInternshipTab = () => {
 							})}
 						</div>
 						<button
-							onClick={() => setCurrentPage(Math.min(currentPage + 1, totalPages))}
+							onClick={() =>
+								setCurrentPage(Math.min(currentPage + 1, totalPages))
+							}
 							disabled={currentPage === totalPages}
 							className={`p-2 rounded-xs cursor-pointer ${
 								currentPage === totalPages
@@ -413,110 +470,172 @@ const SemestralInternshipTab = () => {
 
 			{/* Modal Form */}
 			{showModal && (
-				<Modal onClose={resetForm}>
-					<h3 className="text-lg poppins-semibold mb-4">
-						{editingInternship ? "Edit Internship" : "Add Internship"}
-					</h3>
-					<form onSubmit={handleSubmit} className="space-y-3">
-						<select
-							className="w-full p-2 border rounded"
-							value={formData.academic_year}
-							onChange={(e) =>
-								setFormData({ ...formData, academic_year: e.target.value })
-							}
-							required>
-							<option value="">Select Academic Year</option>
-							{generateAcademicYears().map((year) => (
-								<option key={year} value={year}>
-									{year}
-								</option>
-							))}
-						</select>
-						<select
-							className="w-full p-2 border rounded"
-							value={formData.semestral}
-							onChange={(e) =>
-								setFormData({ ...formData, semestral: e.target.value })
-							}
-							required>
-							<option value="">Select Semestral</option>
-							<option value="1st Semester">1st Semester</option>
-							<option value="2nd Semester">2nd Semester</option>
-							<option value="Midterm">Midterm</option>
-						</select>
+				<div className="fixed inset-0 flex items-center justify-center z-50 p-4">
+					<div className="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col">
+						<div className="bg-green-500 text-white px-6 py-4 flex justify-between items-center rounded-t-lg flex-shrink-0">
+							<h3 className="text-xl poppins-semibold">
+								{editingInternship ? "Edit Internship" : "Add Internship"}
+							</h3>
+							<button
+								onClick={resetForm}
+								className="text-white hover:text-gray-200 text-2xl leading-none">
+								&times;
+							</button>
+						</div>
+						<form
+							id="internshipForm"
+							onSubmit={handleSubmit}
+							className="p-6 space-y-4 overflow-y-auto flex-1">
+							{/* Basic Information */}
+							<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+								<div>
+									<label className="block text-sm poppins-medium text-gray-700 mb-2">
+										Academic Year <span className="text-red-500">*</span>
+									</label>
+									<select
+										className="w-full px-3 py-2 border border-gray-300 rounded-xs text-sm poppins-regular focus:outline-none focus:ring-2 focus:ring-green-500"
+										value={formData.academic_year}
+										onChange={(e) =>
+											setFormData({
+												...formData,
+												academic_year: e.target.value,
+											})
+										}
+										required>
+										<option value="">Select Academic Year</option>
+										{generateAcademicYears().map((year) => (
+											<option key={year} value={year}>
+												{year}
+											</option>
+										))}
+									</select>
+								</div>
+								<div>
+									<label className="block text-sm poppins-medium text-gray-700 mb-2">
+										Semestral <span className="text-red-500">*</span>
+									</label>
+									<select
+										className="w-full px-3 py-2 border border-gray-300 rounded-xs text-sm poppins-regular focus:outline-none focus:ring-2 focus:ring-green-500"
+										value={formData.semestral}
+										onChange={(e) =>
+											setFormData({ ...formData, semestral: e.target.value })
+										}
+										required>
+										<option value="">Select Semestral</option>
+										<option value="1st Semester">1st Semester</option>
+										<option value="2nd Semester">2nd Semester</option>
+										<option value="Midterm">Midterm</option>
+									</select>
+								</div>
+							</div>
 
-						<h4 className="poppins-semibold">Listings</h4>
-						{formData.listings.map((listing, index) => (
-							<div key={index} className="border p-2 mb-2 rounded">
-								<select
-									className="w-full p-2 border rounded mb-2"
-									value={listing.ojt_coordinator_id}
-									onChange={(e) =>
-										handleListingChange(
-											index,
-											"ojt_coordinator_id",
-											e.target.value
-										)
-									}
-									required>
-									<option value="">Select Coordinator</option>
-									{coordinators.map((coord) => (
-										<option
-											key={coord.ojt_coordinator_id}
-											value={coord.ojt_coordinator_id}>
-											{coord.first_name} {coord.last_name}
-										</option>
-									))}
-								</select>
-
-								<select
-									className="w-full p-2 border rounded mb-2"
-									value={listing.section}
-									onChange={(e) =>
-										handleListingChange(index, "section", e.target.value)
-									}
-									required>
-									<option value="">Select Section</option>
-									{availableSections[index]?.map((section) => (
-										<option key={section.section_id} value={section.section_id}>
-											{section.section_name}
-										</option>
-									))}
-								</select>
-
-								{formData.listings.length > 1 && (
+							{/* Listings Section */}
+							<div>
+								<div className="flex justify-between items-center mb-3">
+									<h4 className="text-base poppins-semibold text-gray-800">
+										Coordinator & Section Assignments
+									</h4>
 									<button
 										type="button"
-										className="mt-2 px-2 py-1 bg-red-500 text-white rounded hover:bg-red-600"
-										onClick={() => removeListing(index)}>
-										Remove
+										className="px-3 py-1 bg-green-500 text-white rounded-xs hover:bg-green-600 poppins-medium text-sm flex items-center gap-1"
+										onClick={addListing}>
+										<FaPlus size={12} />
+										Add Assignment
 									</button>
-								)}
+								</div>
+								<div className="space-y-3">
+									{formData.listings.map((listing, index) => (
+										<div
+											key={index}
+											className="border border-gray-200 rounded-xs p-4 bg-gray-50">
+											<div className="flex justify-between items-center mb-3">
+												<span className="text-sm poppins-medium text-gray-700">
+													Assignment #{index + 1}
+												</span>
+												{formData.listings.length > 1 && (
+													<button
+														type="button"
+														className="p-1 bg-red-500 text-white rounded-xs hover:bg-red-600"
+														onClick={() => removeListing(index)}
+														title="Remove">
+														<FaTrash size={12} />
+													</button>
+												)}
+											</div>
+											<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+												<div>
+													<label className="block text-sm poppins-medium text-gray-700 mb-2">
+														OJT Coordinator{" "}
+														<span className="text-red-500">*</span>
+													</label>
+													<select
+														className="w-full px-3 py-2 border border-gray-300 rounded-xs text-sm poppins-regular focus:outline-none focus:ring-2 focus:ring-green-500"
+														value={listing.ojt_coordinator_id}
+														onChange={(e) =>
+															handleListingChange(
+																index,
+																"ojt_coordinator_id",
+																e.target.value
+															)
+														}
+														required>
+														<option value="">Select Coordinator</option>
+														{coordinators.map((coord) => (
+															<option
+																key={coord.ojt_coordinator_id}
+																value={coord.ojt_coordinator_id}>
+																{coord.first_name} {coord.last_name}
+															</option>
+														))}
+													</select>
+												</div>
+												<div>
+													<label className="block text-sm poppins-medium text-gray-700 mb-2">
+														Section <span className="text-red-500">*</span>
+													</label>
+													<select
+														className="w-full px-3 py-2 border border-gray-300 rounded-xs text-sm poppins-regular focus:outline-none focus:ring-2 focus:ring-green-500"
+														value={listing.section}
+														onChange={(e) =>
+															handleListingChange(
+																index,
+																"section",
+																e.target.value
+															)
+														}
+														required>
+														<option value="">Select Section</option>
+														{availableSections[index]?.map((section) => (
+															<option
+																key={section.section_id}
+																value={section.section_id}>
+																{section.section_name}
+															</option>
+														))}
+													</select>
+												</div>
+											</div>
+										</div>
+									))}
+								</div>
 							</div>
-						))}
-
-						<button
-							type="button"
-							className="px-4 py-2 bg-green-500 text-white rounded hover:bg-green-600 poppins-medium"
-							onClick={addListing}>
-							Add Listing
-						</button>
-
-						<div className="flex justify-end space-x-2 mt-4">
+						</form>
+						<div className="flex justify-end gap-3 px-6 py-4 border-t flex-shrink-0 bg-gray-50">
 							<button
 								type="button"
-								className="px-4 py-2 bg-gray-300 rounded hover:bg-gray-400"
-								onClick={resetForm}>
+								onClick={resetForm}
+								className="px-4 py-2 bg-gray-300 text-gray-700 rounded-xs poppins-medium hover:bg-gray-400 cursor-pointer">
 								Cancel
 							</button>
 							<button
 								type="submit"
-								className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-green-500">
+								form="internshipForm"
+								className="px-4 py-2 bg-green-500 text-white rounded-xs poppins-medium hover:bg-green-600 cursor-pointer">
 								{editingInternship ? "Update" : "Add"}
 							</button>
 						</div>
-					</form>
-				</Modal>
+					</div>
+				</div>
 			)}
 		</div>
 	);

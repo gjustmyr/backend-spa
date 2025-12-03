@@ -1,5 +1,17 @@
 const db = require("../models");
-const { OJTHead, User, StudentInternship, Supervisor, Employer, SemestralInternshipListing, Section, Program, SemestralInternship, Industry, Internship } = db;
+const {
+	OJTHead,
+	User,
+	StudentInternship,
+	Supervisor,
+	Employer,
+	SemestralInternshipListing,
+	Section,
+	Program,
+	SemestralInternship,
+	Industry,
+	Internship,
+} = db;
 const bcrypt = require("bcrypt");
 const generatePassword = require("../utils/password.generator");
 const { sendAccountCredentials } = require("../utils/email.service");
@@ -22,7 +34,10 @@ exports.getFilterOptions = async (req, res) => {
 		const semestralInternships = await SemestralInternship.findAll({
 			attributes: ["academic_year", "semestral"],
 			raw: true,
-			order: [["academic_year", "DESC"], ["semestral", "ASC"]],
+			order: [
+				["academic_year", "DESC"],
+				["semestral", "ASC"],
+			],
 		});
 
 		// Extract unique academic years and semestrals
@@ -38,12 +53,16 @@ exports.getFilterOptions = async (req, res) => {
 			}
 		});
 
-		const academicYears = Array.from(academicYearSet).sort((a, b) => b.localeCompare(a)); // Sort descending (newest first)
+		const academicYears = Array.from(academicYearSet).sort((a, b) =>
+			b.localeCompare(a)
+		); // Sort descending (newest first)
 		const semestrals = Array.from(semestralSet);
 
 		// Sort semestrals in order: 1st Semester, 2nd Semester, Midterm
-		const semestralOrder = { "1st Semester": 1, "2nd Semester": 2, "Midterm": 3 };
-		semestrals.sort((a, b) => (semestralOrder[a] || 0) - (semestralOrder[b] || 0));
+		const semestralOrder = { "1st Semester": 1, "2nd Semester": 2, Midterm: 3 };
+		semestrals.sort(
+			(a, b) => (semestralOrder[a] || 0) - (semestralOrder[b] || 0)
+		);
 
 		return res.status(200).json({
 			message: "Filter options retrieved successfully",
@@ -97,7 +116,9 @@ exports.registerOJTHead = async (req, res) => {
 
 		// Send email with credentials
 		try {
-			const fullName = `${first_name}${middle_name ? ` ${middle_name}` : ""} ${last_name}`.trim();
+			const fullName = `${first_name}${
+				middle_name ? ` ${middle_name}` : ""
+			} ${last_name}`.trim();
 			await sendAccountCredentials({
 				recipient: email,
 				name: fullName,
@@ -145,7 +166,7 @@ exports.getDashboardStats = async (req, res) => {
 
 		// Get filter parameters from query string
 		const { academic_year, semestral } = req.query;
-		
+
 		// Build filter for SemestralInternship if filters are provided
 		const semestralInternshipFilter = {};
 		if (academic_year && academic_year !== "all") {
@@ -156,7 +177,10 @@ exports.getDashboardStats = async (req, res) => {
 		}
 
 		// Helper function to build include for SemestralInternshipListing with filters
-		const buildSemestralInternshipListingInclude = (includeSection = true, alwaysRequired = false) => {
+		const buildSemestralInternshipListingInclude = (
+			includeSection = true,
+			alwaysRequired = false
+		) => {
 			// If alwaysRequired is true (for queries that need section/program info), always include the relationship
 			// If filters are provided, apply them; otherwise, just include without filtering
 			const hasFilters = Object.keys(semestralInternshipFilter).length > 0;
@@ -165,11 +189,19 @@ exports.getDashboardStats = async (req, res) => {
 			const includeConfig = [
 				{
 					model: SemestralInternshipListing,
-					attributes: ["semestral_internship_listing_id", "section_id", "semestral_internship_id"],
+					attributes: [
+						"semestral_internship_listing_id",
+						"section_id",
+						"semestral_internship_id",
+					],
 					include: [
 						{
 							model: SemestralInternship,
-							attributes: ["semestral_internship_id", "academic_year", "semestral"],
+							attributes: [
+								"semestral_internship_id",
+								"academic_year",
+								"semestral",
+							],
 							where: hasFilters ? semestralInternshipFilter : undefined,
 							required: isRequired,
 						},
@@ -229,7 +261,11 @@ exports.getDashboardStats = async (req, res) => {
 				include: [
 					{
 						model: SemestralInternship,
-						attributes: ["semestral_internship_id", "academic_year", "semestral"],
+						attributes: [
+							"semestral_internship_id",
+							"academic_year",
+							"semestral",
+						],
 						where: semestralInternshipFilter,
 						required: true,
 					},
@@ -285,7 +321,8 @@ exports.getDashboardStats = async (req, res) => {
 		// Count by program
 		const programMap = new Map();
 		ongoingInternships.forEach((si) => {
-			const listing = si.semestral_internship_listing || si.SemestralInternshipListing;
+			const listing =
+				si.semestral_internship_listing || si.SemestralInternshipListing;
 			const section = listing?.section || listing?.Section;
 			const program = section?.program || section?.Program;
 			const programId = program?.program_id;
@@ -308,8 +345,9 @@ exports.getDashboardStats = async (req, res) => {
 			}
 		});
 
-		const ongoingByProgramData = Array.from(programMap.values())
-			.sort((a, b) => b.student_count - a.student_count);
+		const ongoingByProgramData = Array.from(programMap.values()).sort(
+			(a, b) => b.student_count - a.student_count
+		);
 
 		// 3. Count of ongoing internship per semester
 		const ongoingBySemesterInternships = await StudentInternship.findAll({
@@ -322,9 +360,12 @@ exports.getDashboardStats = async (req, res) => {
 		// Count by semester
 		const semesterMap = new Map();
 		ongoingBySemesterInternships.forEach((si) => {
-			const listing = si.semestral_internship_listing || si.SemestralInternshipListing;
-			const semestralInternship = listing?.semestral_internship || listing?.SemestralInternship;
-			const semestralInternshipId = semestralInternship?.semestral_internship_id;
+			const listing =
+				si.semestral_internship_listing || si.SemestralInternshipListing;
+			const semestralInternship =
+				listing?.semestral_internship || listing?.SemestralInternship;
+			const semestralInternshipId =
+				semestralInternship?.semestral_internship_id;
 			const academicYear = semestralInternship?.academic_year || "Unknown";
 			const semestral = semestralInternship?.semestral || "Unknown";
 
@@ -348,15 +389,23 @@ exports.getDashboardStats = async (req, res) => {
 			}
 		});
 
-		const ongoingBySemesterData = Array.from(semesterMap.values())
-			.sort((a, b) => {
+		const ongoingBySemesterData = Array.from(semesterMap.values()).sort(
+			(a, b) => {
 				// Sort by academic year (descending) then by semestral
 				if (a.academic_year !== b.academic_year) {
 					return b.academic_year.localeCompare(a.academic_year);
 				}
-				const semestralOrder = { "1st Semester": 1, "2nd Semester": 2, "Midterm": 3 };
-				return (semestralOrder[a.semestral] || 0) - (semestralOrder[b.semestral] || 0);
-			});
+				const semestralOrder = {
+					"1st Semester": 1,
+					"2nd Semester": 2,
+					Midterm: 3,
+				};
+				return (
+					(semestralOrder[a.semestral] || 0) -
+					(semestralOrder[b.semestral] || 0)
+				);
+			}
+		);
 
 		// 4. Key Metrics: Total Interns, Companies Hosting Interns, Evaluated Interns, Pending Evaluations
 		const allStudentInternshipsWhere = {
@@ -373,7 +422,11 @@ exports.getDashboardStats = async (req, res) => {
 				include: [
 					{
 						model: SemestralInternship,
-						attributes: ["semestral_internship_id", "academic_year", "semestral"],
+						attributes: [
+							"semestral_internship_id",
+							"academic_year",
+							"semestral",
+						],
 						where: semestralInternshipFilter,
 						required: true,
 					},
@@ -384,7 +437,10 @@ exports.getDashboardStats = async (req, res) => {
 
 		const allStudentInternships = await StudentInternship.findAll({
 			where: allStudentInternshipsWhere,
-			include: allStudentInternshipsInclude.length > 0 ? allStudentInternshipsInclude : undefined,
+			include:
+				allStudentInternshipsInclude.length > 0
+					? allStudentInternshipsInclude
+					: undefined,
 		});
 
 		const totalInterns = allStudentInternships.length;
@@ -415,7 +471,11 @@ exports.getDashboardStats = async (req, res) => {
 				include: [
 					{
 						model: SemestralInternship,
-						attributes: ["semestral_internship_id", "academic_year", "semestral"],
+						attributes: [
+							"semestral_internship_id",
+							"academic_year",
+							"semestral",
+						],
 						where: semestralInternshipFilter,
 						required: true,
 					},
@@ -445,21 +505,28 @@ exports.getDashboardStats = async (req, res) => {
 
 		const evaluatedInterns = await StudentInternship.count({
 			where: evaluatedInternsWhere,
-			include: Object.keys(semestralInternshipFilter).length > 0 ? [
-				{
-					model: SemestralInternshipListing,
-					attributes: ["semestral_internship_listing_id"],
-					include: [
-						{
-							model: SemestralInternship,
-							attributes: ["semestral_internship_id", "academic_year", "semestral"],
-							where: semestralInternshipFilter,
-							required: true,
-						},
-					],
-					required: true,
-				},
-			] : undefined,
+			include:
+				Object.keys(semestralInternshipFilter).length > 0
+					? [
+							{
+								model: SemestralInternshipListing,
+								attributes: ["semestral_internship_listing_id"],
+								include: [
+									{
+										model: SemestralInternship,
+										attributes: [
+											"semestral_internship_id",
+											"academic_year",
+											"semestral",
+										],
+										where: semestralInternshipFilter,
+										required: true,
+									},
+								],
+								required: true,
+							},
+					  ]
+					: undefined,
 			distinct: true,
 			col: "student_internship_id",
 		});
@@ -473,21 +540,28 @@ exports.getDashboardStats = async (req, res) => {
 
 		const pendingEvaluations = await StudentInternship.count({
 			where: pendingEvaluationsWhere,
-			include: Object.keys(semestralInternshipFilter).length > 0 ? [
-				{
-					model: SemestralInternshipListing,
-					attributes: ["semestral_internship_listing_id"],
-					include: [
-						{
-							model: SemestralInternship,
-							attributes: ["semestral_internship_id", "academic_year", "semestral"],
-							where: semestralInternshipFilter,
-							required: true,
-						},
-					],
-					required: true,
-				},
-			] : undefined,
+			include:
+				Object.keys(semestralInternshipFilter).length > 0
+					? [
+							{
+								model: SemestralInternshipListing,
+								attributes: ["semestral_internship_listing_id"],
+								include: [
+									{
+										model: SemestralInternship,
+										attributes: [
+											"semestral_internship_id",
+											"academic_year",
+											"semestral",
+										],
+										where: semestralInternshipFilter,
+										required: true,
+									},
+								],
+								required: true,
+							},
+					  ]
+					: undefined,
 			distinct: true,
 			col: "student_internship_id",
 		});
@@ -506,7 +580,8 @@ exports.getDashboardStats = async (req, res) => {
 
 		const internsByProgramMap = new Map();
 		allInternshipsByProgram.forEach((si) => {
-			const listing = si.semestral_internship_listing || si.SemestralInternshipListing;
+			const listing =
+				si.semestral_internship_listing || si.SemestralInternshipListing;
 			const section = listing?.section || listing?.Section;
 			const program = section?.program || section?.Program;
 			const programId = program?.program_id;
@@ -529,13 +604,15 @@ exports.getDashboardStats = async (req, res) => {
 			}
 		});
 
-		const internsByProgramData = Array.from(internsByProgramMap.values())
-			.sort((a, b) => b.intern_count - a.intern_count);
+		const internsByProgramData = Array.from(internsByProgramMap.values()).sort(
+			(a, b) => b.intern_count - a.intern_count
+		);
 
 		// 6. OJT Completion by Program (completed vs pending)
 		const completionByProgramMap = new Map();
 		allInternshipsByProgram.forEach((si) => {
-			const listing = si.semestral_internship_listing || si.SemestralInternshipListing;
+			const listing =
+				si.semestral_internship_listing || si.SemestralInternshipListing;
 			const section = listing?.section || listing?.Section;
 			const program = section?.program || section?.Program;
 			const programId = program?.program_id;
@@ -560,15 +637,19 @@ exports.getDashboardStats = async (req, res) => {
 			}
 		});
 
-		const completionByProgramData = Array.from(completionByProgramMap.values()).map((item) => {
+		const completionByProgramData = Array.from(
+			completionByProgramMap.values()
+		).map((item) => {
 			const total = item.completed + item.pending;
 			return {
 				program_id: item.program_id,
 				program_name: item.program_name,
 				completed: item.completed,
 				pending: item.pending,
-				completed_percentage: total > 0 ? Math.round((item.completed / total) * 100) : 0,
-				pending_percentage: total > 0 ? Math.round((item.pending / total) * 100) : 0,
+				completed_percentage:
+					total > 0 ? Math.round((item.completed / total) * 100) : 0,
+				pending_percentage:
+					total > 0 ? Math.round((item.pending / total) * 100) : 0,
 			};
 		});
 
@@ -617,8 +698,9 @@ exports.getDashboardStats = async (req, res) => {
 			}
 		});
 
-		const internshipsByIndustryData = Array.from(industryMap.values())
-			.sort((a, b) => b.count - a.count);
+		const internshipsByIndustryData = Array.from(industryMap.values()).sort(
+			(a, b) => b.count - a.count
+		);
 
 		// 8. Evaluation Status (Evaluated vs Pending)
 		const evaluationStatus = {
@@ -632,31 +714,46 @@ exports.getDashboardStats = async (req, res) => {
 		let monthlyEngagementData = [];
 		try {
 			// Try different possible column names for the created timestamp
-			const possibleColumns = ['"createdAt"', 'createdAt', 'created_at', 'createdat'];
-			
+			const possibleColumns = [
+				'"createdAt"',
+				"createdAt",
+				"created_at",
+				"createdat",
+			];
+
 			let allMonthlyInternshipsWithDates = null;
 			let lastError = null;
-			
+
 			for (const colName of possibleColumns) {
 				try {
 					// Build WHERE clause for filters
 					let whereClause = "status NOT IN ('application_seen', 'dropped')";
 					let joinClause = "";
-					
+
 					if (Object.keys(semestralInternshipFilter).length > 0) {
 						joinClause = `
 							INNER JOIN semestral_internship_listings sil ON si.student_internship_id = sil.student_internship_id
 							INNER JOIN semestral_internships si_main ON sil.semestral_internship_id = si_main.semestral_internship_id
 						`;
-						
+
 						const filterConditions = [];
 						if (semestralInternshipFilter.academic_year) {
-							filterConditions.push(`si_main.academic_year = '${semestralInternshipFilter.academic_year.replace(/'/g, "''")}'`);
+							filterConditions.push(
+								`si_main.academic_year = '${semestralInternshipFilter.academic_year.replace(
+									/'/g,
+									"''"
+								)}'`
+							);
 						}
 						if (semestralInternshipFilter.semestral) {
-							filterConditions.push(`si_main.semestral = '${semestralInternshipFilter.semestral.replace(/'/g, "''")}'`);
+							filterConditions.push(
+								`si_main.semestral = '${semestralInternshipFilter.semestral.replace(
+									/'/g,
+									"''"
+								)}'`
+							);
 						}
-						
+
 						if (filterConditions.length > 0) {
 							whereClause += ` AND ${filterConditions.join(" AND ")}`;
 						}
@@ -672,11 +769,11 @@ exports.getDashboardStats = async (req, res) => {
 						ORDER BY si.${colName} ASC
 						LIMIT 1000
 					`;
-					
+
 					allMonthlyInternshipsWithDates = await db.sequelize.query(query, {
 						type: Sequelize.QueryTypes.SELECT,
 					});
-					
+
 					// If we got here, the query succeeded
 					break;
 				} catch (err) {
@@ -684,24 +781,43 @@ exports.getDashboardStats = async (req, res) => {
 					continue; // Try next column name
 				}
 			}
-			
-			if (!allMonthlyInternshipsWithDates || allMonthlyInternshipsWithDates.length === 0) {
-				console.warn("Could not find created timestamp column for student_internships:", lastError?.message);
+
+			if (
+				!allMonthlyInternshipsWithDates ||
+				allMonthlyInternshipsWithDates.length === 0
+			) {
+				console.warn(
+					"Could not find created timestamp column for student_internships:",
+					lastError?.message
+				);
 				monthlyEngagementData = [];
 			} else {
 				// Group by month
 				const monthlyMap = new Map();
 				allMonthlyInternshipsWithDates.forEach((si) => {
 					if (!si.created_date) return;
-					
+
 					const createdAt = new Date(si.created_date);
 					if (isNaN(createdAt.getTime())) return; // Invalid date
-					
+
 					const year = createdAt.getFullYear();
 					const month = createdAt.getMonth() + 1;
 					const monthKey = `${year}-${String(month).padStart(2, "0")}`;
-					
-					const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+					const monthNames = [
+						"Jan",
+						"Feb",
+						"Mar",
+						"Apr",
+						"May",
+						"Jun",
+						"Jul",
+						"Aug",
+						"Sep",
+						"Oct",
+						"Nov",
+						"Dec",
+					];
 					const monthLabel = `${monthNames[createdAt.getMonth()]} ${year}`;
 					const monthShort = monthNames[createdAt.getMonth()];
 
@@ -744,7 +860,8 @@ exports.getDashboardStats = async (req, res) => {
 		// Count enrolled students by program
 		const enrolledByProgramMap = new Map();
 		allInternshipsByProgram.forEach((si) => {
-			const listing = si.semestral_internship_listing || si.SemestralInternshipListing;
+			const listing =
+				si.semestral_internship_listing || si.SemestralInternshipListing;
 			const section = listing?.section || listing?.Section;
 			const program = section?.program || section?.Program;
 			const programId = program?.program_id;
@@ -755,7 +872,8 @@ exports.getDashboardStats = async (req, res) => {
 					enrolledByProgramMap.set(programId, {
 						program_id: programId,
 						program_name: programName,
-						enrolled_students: enrolledByProgramMap.get(programId).enrolled_students + 1,
+						enrolled_students:
+							enrolledByProgramMap.get(programId).enrolled_students + 1,
 					});
 				} else {
 					enrolledByProgramMap.set(programId, {
@@ -773,23 +891,28 @@ exports.getDashboardStats = async (req, res) => {
 
 		// Create opportunities by program data
 		// For now, we'll show enrolled students and total opportunities (distributed proportionally)
-		const opportunitiesByProgramData = Array.from(enrolledByProgramMap.values()).map((item) => {
-			const totalEnrolled = Array.from(enrolledByProgramMap.values()).reduce(
-				(sum, i) => sum + i.enrolled_students,
-				0
-			);
-			// Distribute opportunities proportionally based on enrolled students
-			const opportunities = totalEnrolled > 0
-				? Math.round((item.enrolled_students / totalEnrolled) * totalOpportunities)
-				: 0;
+		const opportunitiesByProgramData = Array.from(enrolledByProgramMap.values())
+			.map((item) => {
+				const totalEnrolled = Array.from(enrolledByProgramMap.values()).reduce(
+					(sum, i) => sum + i.enrolled_students,
+					0
+				);
+				// Distribute opportunities proportionally based on enrolled students
+				const opportunities =
+					totalEnrolled > 0
+						? Math.round(
+								(item.enrolled_students / totalEnrolled) * totalOpportunities
+						  )
+						: 0;
 
-			return {
-				program_id: item.program_id,
-				program_name: item.program_name,
-				enrolled_students: item.enrolled_students,
-				internship_opportunities: opportunities,
-			};
-		}).sort((a, b) => b.enrolled_students - a.enrolled_students);
+				return {
+					program_id: item.program_id,
+					program_name: item.program_name,
+					enrolled_students: item.enrolled_students,
+					internship_opportunities: opportunities,
+				};
+			})
+			.sort((a, b) => b.enrolled_students - a.enrolled_students);
 
 		return res.status(200).json({
 			message: "Dashboard statistics retrieved successfully",
@@ -815,6 +938,437 @@ exports.getDashboardStats = async (req, res) => {
 		console.error("Error fetching dashboard statistics:", error);
 		res.status(500).json({
 			message: "Internal Server Error",
+			error: error.message,
+		});
+	}
+};
+
+// ==================== COMPANY MANAGEMENT ====================
+
+// Get all companies with search, filters, and pagination (matching Super Admin design)
+exports.getCompanies = async (req, res) => {
+	try {
+		// Verify OJT Head
+		const ojtHead = await OJTHead.findOne({
+			where: { user_id: req.user.user_id },
+		});
+
+		if (!ojtHead) {
+			return res.status(403).json({ message: "Only OJT Head can access this" });
+		}
+
+		const {
+			search,
+			status,
+			industry_id,
+			page = 1,
+			limit = 10,
+			all,
+		} = req.query;
+
+		// Build where clause for search and filters
+		const whereClause = {};
+
+		if (search) {
+			whereClause[Op.or] = [
+				{ company_name: { [Op.iLike]: `%${search}%` } },
+				{ contact_person: { [Op.iLike]: `%${search}%` } },
+				{ contact_email: { [Op.iLike]: `%${search}%` } },
+			];
+		}
+
+		if (status && status !== "all") {
+			whereClause.status = status;
+		}
+
+		if (industry_id && industry_id !== "all") {
+			whereClause.industry_id = industry_id;
+		}
+
+		// Filter by eligibility - only show INTERNSHIP or BOTH
+		whereClause.eligibility = { [Op.in]: ["INTERNSHIP", "BOTH"] };
+
+		// If all=true, return all records (for dropdowns)
+		if (all === "true") {
+			const companies = await Employer.findAll({
+				where: whereClause,
+				include: [
+					{
+						model: db.User,
+						attributes: ["user_id", "email", "status"],
+					},
+					{
+						model: Industry,
+						attributes: ["industry_id", "industry_name"],
+					},
+					{
+						model: db.MOA,
+						attributes: [
+							"moa_id",
+							"document_url",
+							"signed_date",
+							"expiration_date",
+							"status",
+						],
+						required: false, // LEFT JOIN to include employers without MOAs
+						separate: true, // Run separate query to get all MOAs
+						order: [["createdAt", "DESC"]], // Get latest first
+					},
+				],
+				order: [["company_name", "ASC"]],
+			});
+
+			// Transform to get only the latest MOA for each employer
+			const transformedCompanies = companies.map((company) => {
+				const companyData = company.toJSON();
+				companyData.moa =
+					companyData.moas && companyData.moas.length > 0
+						? companyData.moas[0]
+						: null;
+				delete companyData.moas;
+				return companyData;
+			});
+
+			return res.status(200).json({ data: transformedCompanies });
+		}
+
+		// Pagination
+		const offset = (parseInt(page) - 1) * parseInt(limit);
+		const { count, rows: companies } = await Employer.findAndCountAll({
+			where: whereClause,
+			include: [
+				{
+					model: db.User,
+					attributes: ["user_id", "email", "status"],
+				},
+				{
+					model: Industry,
+					attributes: ["industry_id", "industry_name"],
+				},
+				{
+					model: db.MOA,
+					attributes: [
+						"moa_id",
+						"document_url",
+						"signed_date",
+						"expiration_date",
+						"status",
+					],
+					required: false, // LEFT JOIN to include employers without MOAs
+					separate: true, // Run separate query to get all MOAs
+					order: [["createdAt", "DESC"]], // Get latest first
+				},
+			],
+			order: [["company_name", "ASC"]],
+			limit: parseInt(limit),
+			offset: offset,
+		});
+
+		// Transform to get only the latest MOA for each employer
+		const transformedCompanies = companies.map((company) => {
+			const companyData = company.toJSON();
+			companyData.moa =
+				companyData.moas && companyData.moas.length > 0
+					? companyData.moas[0]
+					: null;
+			delete companyData.moas;
+			return companyData;
+		});
+
+		return res.status(200).json({
+			data: transformedCompanies,
+			pagination: {
+				total: count,
+				page: parseInt(page),
+				limit: parseInt(limit),
+				totalPages: Math.ceil(count / parseInt(limit)),
+			},
+		});
+	} catch (error) {
+		console.error(error);
+		return res
+			.status(500)
+			.json({ message: "Error fetching companies", error: error.message });
+	}
+};
+
+// Get company details by ID
+exports.getCompanyDetails = async (req, res) => {
+	try {
+		// Verify OJT Head
+		const ojtHead = await OJTHead.findOne({
+			where: { user_id: req.user.user_id },
+		});
+
+		if (!ojtHead) {
+			return res.status(403).json({ message: "Only OJT Head can access this" });
+		}
+
+		const { id } = req.params;
+
+		const company = await Employer.findByPk(id, {
+			include: [
+				{
+					model: db.User,
+					attributes: ["user_id", "email", "profile_picture", "status"],
+				},
+				{
+					model: Industry,
+					attributes: ["industry_id", "industry_name"],
+				},
+				{
+					model: db.MOA,
+					attributes: [
+						"moa_id",
+						"document_url",
+						"signed_date",
+						"expiration_date",
+						"status",
+					],
+				},
+			],
+		});
+
+		if (!company) {
+			return res.status(404).json({ message: "Company not found" });
+		}
+
+		return res.status(200).json({
+			message: "Company details retrieved successfully",
+			data: company,
+		});
+	} catch (error) {
+		console.error(error);
+		return res.status(500).json({
+			message: "Error fetching company details",
+			error: error.message,
+		});
+	}
+};
+
+// Update company status (enable/disable)
+exports.toggleCompanyStatus = async (req, res) => {
+	try {
+		// Verify OJT Head
+		const ojtHead = await OJTHead.findOne({
+			where: { user_id: req.user.user_id },
+		});
+
+		if (!ojtHead) {
+			return res.status(403).json({ message: "Only OJT Head can access this" });
+		}
+
+		const { id } = req.params;
+
+		const company = await Employer.findByPk(id);
+		if (!company) {
+			return res.status(404).json({ message: "Company not found" });
+		}
+
+		// Toggle status
+		company.status = company.status === "enabled" ? "disabled" : "enabled";
+		await company.save();
+
+		return res.status(200).json({
+			message: `Company ${
+				company.status === "enabled" ? "enabled" : "disabled"
+			} successfully`,
+			data: company,
+		});
+	} catch (error) {
+		console.error(error);
+		return res
+			.status(500)
+			.json({ message: "Error updating company status", error: error.message });
+	}
+};
+
+// Renew MOA
+exports.renewMOA = async (req, res) => {
+	try {
+		// Verify OJT Head
+		const ojtHead = await OJTHead.findOne({
+			where: { user_id: req.user.user_id },
+		});
+
+		if (!ojtHead) {
+			return res.status(403).json({ message: "Only OJT Head can access this" });
+		}
+
+		const { employer_id } = req.params;
+		const { signed_date, expiration_date } = req.body;
+
+		if (!req.file?.path || !signed_date || !expiration_date) {
+			return res.status(400).json({
+				message: "MOA file, signed date, and expiration date are required",
+			});
+		}
+
+		// Check if employer exists
+		const employer = await Employer.findByPk(employer_id);
+		if (!employer) {
+			return res.status(404).json({ message: "Company not found" });
+		}
+
+		// Get existing MOA to mark as expired/terminated
+		const existingMOA = await db.MOA.findOne({
+			where: { employer_id },
+			order: [["createdAt", "DESC"]],
+		});
+
+		if (existingMOA) {
+			// Update old MOA status to terminated
+			existingMOA.status = "terminated";
+			await existingMOA.save();
+		}
+
+		// Create new MOA
+		const newMOA = await db.MOA.create({
+			employer_id,
+			document_url: req.file.path,
+			signed_date,
+			expiration_date,
+			status: "active",
+		});
+
+		return res.status(201).json({
+			message: "MOA renewed successfully",
+			data: newMOA,
+		});
+	} catch (error) {
+		console.error(error);
+		return res
+			.status(500)
+			.json({ message: "Error renewing MOA", error: error.message });
+	}
+};
+
+// Get OJT Head profile
+exports.getProfile = async (req, res) => {
+	try {
+		const ojtHead = await OJTHead.findOne({
+			where: { user_id: req.user.user_id },
+			include: [
+				{
+					model: User,
+					attributes: ["user_id", "email", "role", "profile_picture", "status"],
+				},
+			],
+		});
+
+		if (!ojtHead) {
+			return res.status(404).json({ message: "OJT Head not found" });
+		}
+
+		return res.status(200).json({
+			message: "Profile retrieved successfully",
+			data: ojtHead,
+		});
+	} catch (error) {
+		console.error(error);
+		return res.status(500).json({
+			message: "Error retrieving profile",
+			error: error.message,
+		});
+	}
+};
+
+// Update OJT Head profile
+exports.updateProfile = async (req, res) => {
+	try {
+		const { first_name, middle_name, last_name, contact_number } = req.body;
+
+		const ojtHead = await OJTHead.findOne({
+			where: { user_id: req.user.user_id },
+		});
+
+		if (!ojtHead) {
+			return res.status(404).json({ message: "OJT Head not found" });
+		}
+
+		// Update fields if provided
+		if (first_name) ojtHead.first_name = first_name;
+		if (middle_name !== undefined) ojtHead.middle_name = middle_name || null;
+		if (last_name) ojtHead.last_name = last_name;
+		if (contact_number !== undefined)
+			ojtHead.contact_number = contact_number || null;
+
+		await ojtHead.save();
+
+		// Fetch updated profile with user info
+		const updatedProfile = await OJTHead.findOne({
+			where: { user_id: req.user.user_id },
+			include: [
+				{
+					model: User,
+					attributes: ["user_id", "email", "role", "profile_picture", "status"],
+				},
+			],
+		});
+
+		return res.status(200).json({
+			message: "Profile updated successfully",
+			data: updatedProfile,
+		});
+	} catch (error) {
+		console.error(error);
+		return res.status(500).json({
+			message: "Error updating profile",
+			error: error.message,
+		});
+	}
+};
+
+// Change OJT Head password
+exports.changePassword = async (req, res) => {
+	try {
+		const user_id = req.user.user_id;
+		const { current_password, new_password } = req.body;
+
+		if (!current_password || !new_password) {
+			return res.status(400).json({
+				message: "Current password and new password are required",
+			});
+		}
+
+		if (new_password.length < 8) {
+			return res.status(400).json({
+				message: "New password must be at least 8 characters long",
+			});
+		}
+
+		const user = await User.findByPk(user_id);
+		if (!user) {
+			return res.status(404).json({ message: "User not found" });
+		}
+
+		// Verify current password
+		const isValidPassword = await bcrypt.compare(
+			current_password,
+			user.password
+		);
+		if (!isValidPassword) {
+			return res.status(401).json({
+				message: "Current password is incorrect",
+			});
+		}
+
+		// Hash new password
+		const hashedPassword = await bcrypt.hash(new_password, 10);
+
+		// Update password
+		await User.update(
+			{ password: hashedPassword, is_password_reset: false },
+			{ where: { user_id } }
+		);
+
+		return res.status(200).json({
+			message: "Password changed successfully",
+		});
+	} catch (error) {
+		console.error(error);
+		return res.status(500).json({
+			message: "Error changing password",
 			error: error.message,
 		});
 	}

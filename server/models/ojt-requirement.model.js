@@ -12,10 +12,21 @@ module.exports = (sequelize, Sequelize) => {
 				allowNull: false,
 				unique: true,
 			},
+			description: {
+				type: Sequelize.TEXT,
+				allowNull: true,
+				comment: "Instructions or details about this requirement",
+			},
 			document_url: {
 				type: Sequelize.STRING,
+				allowNull: true,
+				comment: "Template file URL for students to download and reference",
+			},
+			is_submission_required: {
+				type: Sequelize.BOOLEAN,
+				defaultValue: true,
 				allowNull: false,
-				unique: true,
+				comment: "Whether students must submit this requirement for tracking",
 			},
 			type: {
 				type: Sequelize.ENUM("pre-ojt", "post-ojt"),

@@ -10,7 +10,7 @@ module.exports = (sequelize, Sequelize) => {
 			employer_id: {
 				type: Sequelize.INTEGER,
 				allowNull: false,
-				unique: true,
+				unique: false, // Allow multiple MOAs per employer (for renewals/history)
 			},
 			document_url: {
 				type: Sequelize.STRING,

@@ -32,6 +32,7 @@ interface StudentFormData {
 	middle_name: string;
 	prefix_name: string;
 	suffix_name: string;
+	sr_code: string;
 	email: string;
 	sex: "male" | "female";
 	civil_status: "single" | "married" | "widowed" | "separated";
@@ -52,6 +53,7 @@ const ClassListingTab = () => {
 			middle_name: "",
 			prefix_name: "",
 			suffix_name: "",
+			sr_code: "",
 			email: "",
 			sex: "male",
 			civil_status: "single",
@@ -325,6 +327,7 @@ const ClassListingTab = () => {
 					middle_name: "",
 					prefix_name: "",
 					suffix_name: "",
+					sr_code: "",
 					email: "",
 					sex: "male",
 					civil_status: "single",
@@ -834,6 +837,20 @@ Jane,Smith,Ann,Ms.,,jane.smith@example.com,female,single`;
 														handleStudentChange(index, "suffix_name", e.target.value)
 													}
 													placeholder="Jr., Sr., etc."
+												/>
+											</div>
+											<div>
+												<label className="block text-xs font-medium mb-1">
+													SR Code
+												</label>
+												<input
+													type="text"
+													className="w-full p-2 border rounded text-sm"
+													value={student.sr_code}
+													onChange={(e) =>
+														handleStudentChange(index, "sr_code", e.target.value)
+													}
+													placeholder="e.g., 21-12345"
 												/>
 											</div>
 											<div>

@@ -19,6 +19,11 @@ module.exports = (sequelize, Sequelize) => {
 				type: Sequelize.STRING,
 				allowNull: false,
 			},
+			sr_code: {
+				type: Sequelize.STRING,
+				allowNull: true,
+				unique: true,
+			},
 			prefix_name: {
 				type: Sequelize.STRING,
 				allowNull: true,

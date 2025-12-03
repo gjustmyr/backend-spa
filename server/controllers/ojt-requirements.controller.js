@@ -6,31 +6,31 @@ const Op = Sequelize.Op;
 // Create a new OJT Requirement with PDF upload
 exports.create = async (req, res) => {
 	try {
-		const { requirement_name, type } = req.body;
+		const { requirement_name, type, description, is_submission_required } = req.body;
 
-		if (!requirement_name || !type || !req.file) {
+		if (!requirement_name || !type) {
 			return res.status(400).json({
-				message: "All required fields (name, type, PDF) must be provided.",
+				message: "Requirement name and type are required.",
 			});
 		}
 
-		// Check for duplicate requirement name or document URL
+		// Check for duplicate requirement name
 		const existing = await OJTRequirements.findOne({
-			where: {
-				[Op.or]: [{ requirement_name }, { document_url: req.file.path }],
-			},
+			where: { requirement_name },
 		});
 
 		if (existing) {
 			return res.status(409).json({
-				message: "Requirement name or document URL already exists.",
+				message: "Requirement name already exists.",
 			});
 		}
 
 		const requirement = await OJTRequirements.create({
 			requirement_name,
 			type,
-			document_url: req.file.path,
+			description: description || null,
+			document_url: req.file ? req.file.path : null,
+			is_submission_required: is_submission_required !== undefined ? is_submission_required : true,
 		});
 
 		return res.status(201).json({
@@ -49,7 +49,7 @@ exports.create = async (req, res) => {
 exports.update = async (req, res) => {
 	try {
 		const { ojt_requirement_id } = req.params;
-		const { requirement_name, type, status } = req.body;
+		const { requirement_name, type, status, description, is_submission_required } = req.body;
 
 		const requirement = await OJTRequirements.findByPk(ojt_requirement_id);
 		if (!requirement) {
@@ -65,6 +65,8 @@ exports.update = async (req, res) => {
 			requirement_name: requirement_name || requirement.requirement_name,
 			type: type || requirement.type,
 			status: status || requirement.status,
+			description: description !== undefined ? description : requirement.description,
+			is_submission_required: is_submission_required !== undefined ? is_submission_required : requirement.is_submission_required,
 			document_url,
 		});
 

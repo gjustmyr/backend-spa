@@ -2,12 +2,18 @@ const multer = require("multer");
 const { CloudinaryStorage } = require("multer-storage-cloudinary");
 const cloudinary = require("../config/cloudinary.config");
 
-// Only allow PDFs
-const pdfFilter = (req, file, cb) => {
-	if (file.mimetype === "application/pdf") {
+// Allow PDFs and DOC/DOCX files
+const documentFilter = (req, file, cb) => {
+	const allowedMimeTypes = [
+		"application/pdf",
+		"application/msword", // .doc
+		"application/vnd.openxmlformats-officedocument.wordprocessingml.document" // .docx
+	];
+	
+	if (allowedMimeTypes.includes(file.mimetype)) {
 		cb(null, true);
 	} else {
-		cb(new Error("Only PDF files are allowed"), false);
+		cb(new Error("Only PDF, DOC, and DOCX files are allowed"), false);
 	}
 };
 
@@ -20,13 +26,19 @@ const imageFilter = (req, file, cb) => {
 	}
 };
 
-// PDF storage for MOA and OJT requirements
-const pdfStorage = new CloudinaryStorage({
+// Document storage for MOA and OJT requirements (PDF, DOC, DOCX)
+const documentStorage = new CloudinaryStorage({
 	cloudinary,
-	params: {
-		folder: "ojt_requirements",
-		resource_type: "raw", // for PDF or other non-image files
-		format: "pdf",
+	params: (req, file) => {
+		// Extract file extension from original filename
+		const fileExtension = file.originalname.split('.').pop().toLowerCase();
+		
+		return {
+			folder: "ojt_requirements",
+			resource_type: "raw", // for PDF, DOC, DOCX or other non-image files
+			format: fileExtension, // Preserve original format
+			public_id: `${Date.now()}_${file.originalname.replace(/\.[^/.]+$/, "")}`, // Unique filename
+		};
 	},
 });
 
@@ -47,8 +59,8 @@ const imageStorage = new CloudinaryStorage({
 	},
 });
 
-// PDF upload (for MOA and OJT requirements)
-const upload = multer({ storage: pdfStorage, fileFilter: pdfFilter });
+// Document upload (for MOA and OJT requirements - PDF, DOC, DOCX)
+const upload = multer({ storage: documentStorage, fileFilter: documentFilter });
 
 // Image upload (for employer logos and profile pictures)
 const imageUpload = multer({ 

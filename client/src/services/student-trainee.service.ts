@@ -23,6 +23,7 @@ export interface StudentTraineeProfile {
 	first_name: string;
 	middle_name: string | null;
 	last_name: string;
+	sr_code: string | null;
 	prefix_name: string | null;
 	suffix_name: string | null;
 	about: string | null;
@@ -63,11 +64,12 @@ export const getCurrentProfile = async (): Promise<StudentTraineeProfile> => {
 };
 
 // Update current student trainee profile
-export const updateCurrentProfile = async (formData: FormData): Promise<StudentTraineeProfile> => {
+export const updateCurrentProfile = async (
+	formData: FormData
+): Promise<StudentTraineeProfile> => {
 	const data = await request(`${API_BASE}/profile`, {
 		method: "PUT",
 		body: formData,
 	});
 	return data.data;
 };
-

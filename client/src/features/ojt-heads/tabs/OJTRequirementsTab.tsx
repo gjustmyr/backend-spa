@@ -1,5 +1,4 @@
 import { useState, useEffect, useMemo } from "react";
-import Modal from "../modal/Modal";
 import Swal from "sweetalert2";
 import {
 	createOJTRequirement,
@@ -7,7 +6,7 @@ import {
 	toggleOJTRequirementStatus,
 	updateOJTRequirement,
 } from "../../../services/ojt-requirement.service";
-import { FaChevronLeft, FaChevronRight, FaSearch } from "react-icons/fa";
+import { FaChevronLeft, FaChevronRight, FaSearch, FaFileAlt, FaInfoCircle, FaUpload, FaCheckSquare } from "react-icons/fa";
 
 const OJTRequirementsTab = () => {
 	const [requirements, setRequirements] = useState<any[]>([]);
@@ -17,6 +16,8 @@ const OJTRequirementsTab = () => {
 	const [formData, setFormData] = useState<any>({
 		requirement_name: "",
 		type: "pre-ojt",
+		description: "",
+		is_submission_required: true,
 		file: null,
 	});
 	const [searchTerm, setSearchTerm] = useState("");
@@ -73,6 +74,8 @@ const OJTRequirementsTab = () => {
 			const payload = new FormData();
 			payload.append("requirement_name", formData.requirement_name);
 			payload.append("type", formData.type);
+			payload.append("description", formData.description || "");
+			payload.append("is_submission_required", String(formData.is_submission_required));
 			if (formData.file) payload.append("file", formData.file);
 
 			if (editingRequirement) {
@@ -100,7 +103,13 @@ const OJTRequirementsTab = () => {
 
 			setShowModal(false);
 			setEditingRequirement(null);
-			setFormData({ requirement_name: "", type: "pre-ojt", file: null });
+			setFormData({ 
+				requirement_name: "", 
+				type: "pre-ojt", 
+				description: "",
+				is_submission_required: true,
+				file: null 
+			});
 			fetchRequirements();
 		} catch (err) {
 			console.error(err);
@@ -117,6 +126,8 @@ const OJTRequirementsTab = () => {
 		setFormData({
 			requirement_name: req.requirement_name,
 			type: req.type,
+			description: req.description || "",
+			is_submission_required: req.is_submission_required !== undefined ? req.is_submission_required : true,
 			file: null,
 		});
 		setShowModal(true);
@@ -204,28 +215,44 @@ const OJTRequirementsTab = () => {
 							<tr>
 								<th className="px-4 py-3 text-left text-xs poppins-semibold text-gray-600 uppercase tracking-wider">Requirement</th>
 								<th className="px-4 py-3 text-left text-xs poppins-semibold text-gray-600 uppercase tracking-wider">Type</th>
+								<th className="px-4 py-3 text-left text-xs poppins-semibold text-gray-600 uppercase tracking-wider">Submission</th>
 								<th className="px-4 py-3 text-left text-xs poppins-semibold text-gray-600 uppercase tracking-wider">Status</th>
-								<th className="px-4 py-3 text-left text-xs poppins-semibold text-gray-600 uppercase tracking-wider">Document</th>
+								<th className="px-4 py-3 text-left text-xs poppins-semibold text-gray-600 uppercase tracking-wider">Template</th>
 								<th className="px-4 py-3 text-center text-xs poppins-semibold text-gray-600 uppercase tracking-wider">Actions</th>
 							</tr>
 						</thead>
 						<tbody className="divide-y divide-gray-200">
 							{loading ? (
 								<tr>
-									<td colSpan={5} className="p-8 text-center">
+									<td colSpan={6} className="p-8 text-center">
 										<div className="animate-spin rounded-full h-8 w-8 border-b-2 border-green-500 mx-auto"></div>
 									</td>
 								</tr>
 							) : filteredRequirements.length === 0 ? (
 								<tr>
-									<td colSpan={5} className="p-8 text-center text-gray-500 poppins-regular">No requirements found</td>
+									<td colSpan={6} className="p-8 text-center text-gray-500 poppins-regular">No requirements found</td>
 								</tr>
 							) : (
 								paginatedRequirements.map((req: any) => (
 									<tr key={req.ojt_requirement_id} className="hover:bg-gray-50">
-										<td className="px-4 py-3 poppins-regular text-gray-800">{req.requirement_name}</td>
+										<td className="px-4 py-3">
+											<div className="poppins-medium text-gray-800">{req.requirement_name}</div>
+											{req.description && (
+												<div className="text-xs text-gray-500 poppins-regular mt-1">{req.description}</div>
+											)}
+										</td>
 										<td className="px-4 py-3 poppins-regular text-gray-600">
 											{req.type === "pre-ojt" ? "Pre-OJT" : "Post-OJT"}
+										</td>
+										<td className="px-4 py-3">
+											<span
+												className={`px-3 py-1 rounded-xs text-xs poppins-medium ${
+													req.is_submission_required
+														? "bg-blue-100 text-blue-700"
+														: "bg-gray-100 text-gray-600"
+												}`}>
+												{req.is_submission_required ? "Required" : "Optional"}
+											</span>
 										</td>
 										<td className="px-4 py-3">
 											<span
@@ -240,13 +267,18 @@ const OJTRequirementsTab = () => {
 											</span>
 										</td>
 										<td className="px-4 py-3 poppins-regular text-gray-600">
-											<a
-												href={req.document_url}
-												target="_blank"
-												rel="noreferrer"
-												className="text-blue-600 hover:underline">
-												View PDF
-											</a>
+											{req.document_url ? (
+												<a
+													href={req.document_url}
+													target="_blank"
+													rel="noreferrer"
+													className="text-blue-600 hover:underline flex items-center gap-1">
+													<FaFileAlt className="text-sm" />
+													View Document
+												</a>
+											) : (
+												<span className="text-gray-400 text-sm">No template</span>
+											)}
 										</td>
 										<td className="px-4 py-3 text-center">
 											<div className="flex items-center justify-center gap-2">
@@ -370,53 +402,129 @@ const OJTRequirementsTab = () => {
 
 			{/* Modal */}
 			{showModal && (
-				<Modal onClose={() => setShowModal(false)}>
-					<h3 className="text-lg poppins-semibold mb-4">
-						{editingRequirement ? "Edit Requirement" : "Add Requirement"}
-					</h3>
-					<form onSubmit={handleSubmit} className="space-y-3">
-						<input
-							type="text"
-							placeholder="Requirement Name"
-							className="w-full p-2 border rounded"
-							value={formData.requirement_name}
-							onChange={(e) =>
-								setFormData({ ...formData, requirement_name: e.target.value })
-							}
-							required
-						/>
-						<select
-							className="w-full p-2 border rounded"
-							value={formData.type}
-							onChange={(e) =>
-								setFormData({ ...formData, type: e.target.value })
-							}>
-							<option value="pre-ojt">Pre-OJT</option>
-							<option value="post-ojt">Post-OJT</option>
-						</select>
-						<input
-							type="file"
-							accept="application/pdf"
-							className="w-full"
-							onChange={(e) =>
-								setFormData({ ...formData, file: e.target.files?.[0] })
-							}
-						/>
-						<div className="flex justify-end space-x-2">
+				<div className="fixed inset-0 flex items-center justify-center z-50 p-4">
+					<div className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col">
+						<div className="bg-green-500 text-white px-6 py-4 flex justify-between items-center rounded-t-lg flex-shrink-0">
+							<h3 className="text-xl poppins-semibold">
+								{editingRequirement ? "Edit Requirement" : "Add Requirement"}
+							</h3>
+							<button
+								onClick={() => setShowModal(false)}
+								className="text-white hover:text-gray-200 text-2xl leading-none">
+								&times;
+							</button>
+						</div>
+						<form
+							id="requirementForm"
+							onSubmit={handleSubmit}
+							className="p-6 space-y-4 overflow-y-auto flex-1">
+							<div>
+								<label className="block text-sm poppins-medium text-gray-700 mb-2 flex items-center gap-2">
+									<FaFileAlt className="text-green-500" />
+									Requirement Name <span className="text-red-500">*</span>
+								</label>
+								<input
+									type="text"
+									placeholder="Enter requirement name"
+									className="w-full px-3 py-2 border border-gray-300 rounded-xs text-sm poppins-regular focus:outline-none focus:ring-2 focus:ring-green-500"
+									value={formData.requirement_name}
+									onChange={(e) =>
+										setFormData({ ...formData, requirement_name: e.target.value })
+									}
+									required
+								/>
+							</div>
+							<div>
+								<label className="block text-sm poppins-medium text-gray-700 mb-2">
+									Type <span className="text-red-500">*</span>
+								</label>
+								<select
+									className="w-full px-3 py-2 border border-gray-300 rounded-xs text-sm poppins-regular focus:outline-none focus:ring-2 focus:ring-green-500"
+									value={formData.type}
+									onChange={(e) =>
+										setFormData({ ...formData, type: e.target.value })
+									}>
+									<option value="pre-ojt">Pre-OJT</option>
+									<option value="post-ojt">Post-OJT</option>
+								</select>
+							</div>
+							
+							{/* Description Field */}
+							<div>
+								<label className="block text-sm poppins-medium text-gray-700 mb-2 flex items-center gap-2">
+									<FaInfoCircle className="text-green-500" />
+									Description / Instructions
+								</label>
+								<textarea
+									placeholder="Enter instructions or details about this requirement"
+									className="w-full px-3 py-2 border border-gray-300 rounded-xs text-sm poppins-regular focus:outline-none focus:ring-2 focus:ring-green-500"
+									rows={3}
+									value={formData.description}
+									onChange={(e) =>
+										setFormData({ ...formData, description: e.target.value })
+									}
+								/>
+							</div>
+
+							{/* Submission Required Checkbox */}
+							<div className="flex items-center gap-3">
+								<input
+									type="checkbox"
+									id="is_submission_required"
+									className="w-4 h-4 text-green-500 border-gray-300 rounded focus:ring-2 focus:ring-green-500"
+									checked={formData.is_submission_required}
+									onChange={(e) =>
+										setFormData({ ...formData, is_submission_required: e.target.checked })
+									}
+								/>
+								<label 
+									htmlFor="is_submission_required" 
+									className="text-sm poppins-medium text-gray-700 flex items-center gap-2 cursor-pointer">
+									<FaCheckSquare className="text-green-500" />
+									Students must submit this requirement for tracking
+								</label>
+							</div>
+
+							{/* Upload Document */}
+							<div>
+								<label className="block text-sm poppins-medium text-gray-700 mb-2 flex items-center gap-2">
+									<FaUpload className="text-green-500" />
+									Upload Template Document
+								</label>
+								<input
+									type="file"
+									accept="application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+									className="w-full px-3 py-2 border border-gray-300 rounded-xs text-sm poppins-regular focus:outline-none focus:ring-2 focus:ring-green-500"
+									onChange={(e) =>
+										setFormData({ ...formData, file: e.target.files?.[0] })
+									}
+								/>
+								{formData.file && (
+									<p className="text-xs text-gray-500 mt-1 poppins-regular">
+										Selected: {formData.file.name}
+									</p>
+								)}
+								<p className="text-xs text-gray-500 mt-1 poppins-regular">
+									Accepted formats: PDF, DOC, DOCX. Upload a template file that students can download and use as reference.
+								</p>
+							</div>
+						</form>
+						<div className="flex justify-end gap-3 px-6 py-4 border-t flex-shrink-0 bg-gray-50">
 							<button
 								type="button"
-								className="px-4 py-2 bg-gray-300 rounded hover:bg-gray-400"
-								onClick={() => setShowModal(false)}>
+								onClick={() => setShowModal(false)}
+								className="px-4 py-2 bg-gray-300 text-gray-700 rounded-xs poppins-medium hover:bg-gray-400 cursor-pointer">
 								Cancel
 							</button>
 							<button
 								type="submit"
-								className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-green-500">
+								form="requirementForm"
+								className="px-4 py-2 bg-green-500 text-white rounded-xs poppins-medium hover:bg-green-600 cursor-pointer">
 								{editingRequirement ? "Update" : "Add"}
 							</button>
 						</div>
-					</form>
-				</Modal>
+					</div>
+				</div>
 			)}
 		</div>
 	);
